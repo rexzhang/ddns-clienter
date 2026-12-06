@@ -19,7 +19,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "ddns_clienter.settings")
 
 application = get_asgi_application()
 application = ASGIMiddlewareStaticFile(  # type: ignore[assignment]
-    application,  # type: ignore[arg-type]
+    application,
     static_url=settings.STATIC_URL,
     static_root_paths=[settings.STATIC_ROOT],
 )

@@ -1,6 +1,7 @@
 from dataclasses import asdict
 from datetime import timedelta
 from logging import getLogger
+from typing import Self
 
 from django.utils import timezone
 
@@ -33,7 +34,7 @@ class AddressProcessor:
     def __init__(self, address_provider_configs: list[AddressProviderConfig]):
         self.address_provider_configs = address_provider_configs
 
-    async def __call__(self) -> AddressProcessor:
+    async def __call__(self) -> Self:
         for address_config in self.address_provider_configs:
             # migrate config and db
             await compare_and_update_config_info_from_dict_to_db(
