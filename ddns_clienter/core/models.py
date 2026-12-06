@@ -1,4 +1,7 @@
+from typing import cast
+
 from django.db import models
+from django.db.models import Manager
 from django_vises.db.model.base import (
     KeyValueAbc,
     ObjectWithoutIdAbc,
@@ -67,4 +70,5 @@ class Event(RecordAbc):
     level = models.TextField(choices=EventLevel.choices)
     message = models.TextField()
 
-    objects = RecordManager()
+    # django_vises RecordManager is hard-coded to Manager[RecordAbc]; expose it as Manager[Event]
+    objects: Manager[Event] = cast(Manager["Event"], RecordManager())

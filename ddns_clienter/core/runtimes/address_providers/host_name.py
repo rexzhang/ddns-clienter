@@ -29,13 +29,11 @@ class AddressProviderHostName(AddressProviderAbs):
 
         for item in data:
             if item[0] == socket.AF_INET and item[1] == socket.SOCK_STREAM and ipv4:
-                ip_address = item[4][0]
-                ipv4_addresses.append(ip_address)
+                ipv4_addresses.append(str(item[4][0]))
                 continue
 
             if item[0] == socket.AF_INET6 and item[1] == socket.SOCK_STREAM and ipv6:
-                ip_address = item[4][0]
-                ipv6_addresses.append(ip_address)
+                ipv6_addresses.append(str(item[4][0]))
                 continue
 
         return ipv4_addresses, ipv6_addresses

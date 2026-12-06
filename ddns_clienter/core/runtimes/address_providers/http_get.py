@@ -15,7 +15,7 @@ def pick_out_ip_address(ipv: int, text: str) -> str:
         ip_regex = r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
     else:
         ip_regex = r"(?<![:.\w])(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}(?![:.\w])"
-    ip_list = re.findall(ip_regex, text)
+    ip_list: list[str] = re.findall(ip_regex, text)
     if len(ip_list) == 0:
         return ""
 
@@ -24,12 +24,12 @@ def pick_out_ip_address(ipv: int, text: str) -> str:
 
 class AddressProviderHttpGetAbs(AddressProviderAbs):
     name = "abs"
-    url_ipv4 = None
-    url_ipv6 = None
+    url_ipv4: str | None = None
+    url_ipv6: str | None = None
     user_agent: str | None = None
 
     @staticmethod
-    async def _logging_error_message(message):
+    async def _logging_error_message(message: str) -> None:
         logger.error(message)
         await event.error(message)
 
@@ -39,6 +39,9 @@ class AddressProviderHttpGetAbs(AddressProviderAbs):
         elif ipv == 6:
             url = self.url_ipv6
         else:
+            raise
+
+        if url is None:
             raise
 
         if self.user_agent is None:
@@ -82,8 +85,8 @@ class AddressProviderHttpGetAbs(AddressProviderAbs):
     async def _get_address(
         self, ipv4: bool, ipv6: bool, parameter: str
     ) -> tuple[list[str], list[str]]:
-        ipv4_addresses = list()
-        ipv6_addresses = list()
+        ipv4_addresses: list[str] = list()
+        ipv6_addresses: list[str] = list()
 
         if ipv4 and self.url_ipv4:
             ip_address = await self._detect_with_http_get(4)

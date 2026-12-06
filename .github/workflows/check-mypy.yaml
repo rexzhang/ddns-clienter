@@ -1,0 +1,46 @@
+name: mypy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "**.py"
+      - "pyproject.toml"
+      - "requirements.d/**"
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.15"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        # https://github.com/actions/setup-python
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Cache pip
+        uses: actions/cache@v4
+        # https://github.com/actions/cache
+        with:
+          # This path is specific to Ubuntu
+          path: ~/.cache/pip
+          # mypy.txt 引用 dev/base/test 等全部 requirements.d 文件，hash 整个目录
+          key: ${{ runner.os }}-pip-mypy-${{ hashFiles('requirements.d/*.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-mypy-
+            ${{ runner.os }}-pip-
+      - name: Install dependencies
+        run: |
+          pip install -U -r requirements.d/mypy.txt
+      - name: Type check with mypy
+        run: |
+          python -m mypy

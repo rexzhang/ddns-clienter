@@ -2,6 +2,7 @@ import tomllib
 from dataclasses import field
 from functools import cached_property
 from logging import getLogger
+from typing import Any
 
 from cachetools.func import ttl_cache
 from dataclass_wizard import DataclassWizard
@@ -40,7 +41,7 @@ class AddressProviderConfig(DataclassWizard):
     allow_private: bool = False
     allow_loopback: bool = False
 
-    def model_post_init(self, _):
+    def model_post_init(self, _: object) -> None:
         if self.allow_loopback:
             self.allow_private = True
 
@@ -66,7 +67,7 @@ class Config(DataclassWizard):
 
     @cached_property
     def address_dict(self) -> dict[str, AddressProviderConfig]:
-        address_dict = dict()
+        address_dict = dict[str, AddressProviderConfig]()
         for address_config in self.address:
             address_dict[address_config.name] = address_config
 
@@ -74,17 +75,17 @@ class Config(DataclassWizard):
 
     @cached_property
     def task_dict(self) -> dict[str, TaskConfig]:
-        task_dict = dict()
+        task_dict = dict[str, TaskConfig]()
         for task_config in self.task:
             task_dict[task_config.name] = task_config
 
         return task_dict
 
-    def update_from_env(self):
+    def update_from_env(self) -> None:
         self.common.sentry_dsn = EV.SENTRY_DSN
 
 
-def reinit_config_from_dict(data: dict) -> Config:
+def reinit_config_from_dict(data: dict[str, Any]) -> Config:
     logger.debug("Load config value from python object(dict)")
     config = Config.from_dict(data)
     config.update_from_env()

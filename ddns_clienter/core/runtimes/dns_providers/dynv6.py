@@ -18,10 +18,10 @@ class CallRestApi:
     def __init__(
         self,
         config_task: TaskConfig,
-        ipv4_address: str,
-        ipv6_address: str,
+        ipv4_address: str | None,
+        ipv6_address: str | None,
         real_update: bool,
-    ):
+    ) -> None:
         self._c_task = config_task
         self.config_host, self.config_domain = config_task.domain.split(".", maxsplit=1)
         self.ipv4_address = ipv4_address
@@ -32,10 +32,10 @@ class CallRestApi:
         self.headers["Accept"] = "application/json"
         self.headers["Authorization"] = f"Bearer {self._c_task.provider_auth}"
 
-    async def _call_rest_api_get(self, url) -> httpx2.Response:
+    async def _call_rest_api_get(self, url: str) -> httpx2.Response:
         async with httpx2.AsyncClient() as client:
             r = await client.get(url, headers=self.headers)
-        logger.debug(f"{r.status_code} {r.content}")
+        logger.debug(f"{r.status_code} {r.content.decode()}")
 
         if r.status_code != 200:
             raise DDNSProviderException(r)
@@ -52,7 +52,7 @@ class CallRestApi:
                 headers=self.headers,
                 json=j,
             )
-        logger.debug(f"{r.status_code} {r.content}")
+        logger.debug(f"{r.status_code} {r.content.decode()}")
 
         if r.status_code != 200:
             raise DDNSProviderException(r)
@@ -70,7 +70,7 @@ class CallRestApi:
                 json=j,
             )
 
-        logger.debug(f"{r.status_code} {r.content}")
+        logger.debug(f"{r.status_code} {r.content.decode()}")
 
         if r.status_code != 200:
             raise DDNSProviderException(r)

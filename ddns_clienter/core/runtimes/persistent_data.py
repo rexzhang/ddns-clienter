@@ -1,11 +1,14 @@
 import dataclasses
 import logging
+from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import timedelta
 from logging import getLogger
+from typing import Any, cast
 
 from asgiref.sync import async_to_sync
-from django.core.paginator import Paginator
+from django.core.paginator import Page, Paginator
+from django.db.models import Model
 from django.db.models.query import QuerySet
 from django.forms.models import model_to_dict
 from django.utils import timezone
@@ -21,7 +24,7 @@ from ddns_clienter.core.runtimes.event import event
 logger = getLogger(__name__)
 
 
-async def compare_and_update_from_dataclass_to_db(dc_obj, db_obj) -> bool:
+async def compare_and_update_from_dataclass_to_db(dc_obj: Any, db_obj: Model) -> bool:
     changed = False
     data = model_to_dict(db_obj)
     for k, v in dataclasses.asdict(dc_obj).items():
@@ -36,7 +39,7 @@ async def compare_and_update_from_dataclass_to_db(dc_obj, db_obj) -> bool:
 
 
 async def compare_and_update_config_info_from_dict_to_db(
-    config_item_dict: dict, model: type[Address] | type[Task]
+    config_item_dict: dict[str, Any], model: type[Address] | type[Task]
 ) -> bool:
     """
     :param config_item_dict: dict
@@ -78,29 +81,35 @@ async def compare_and_update_config_info_from_dict_to_db(
     return False
 
 
-def get_addresses_values(debug: bool = False) -> QuerySet:
+def get_addresses_values(debug: bool = False) -> QuerySet[Address]:
     config = get_config()
-    return _get_addresses_or_tasks_queryset(config.address_dict, Address, debug)
+    return cast(
+        QuerySet[Address],
+        _get_addresses_or_tasks_queryset(config.address_dict, Address, debug),
+    )
 
 
-def get_tasks_queryset(debug: bool = False) -> QuerySet:
+def get_tasks_queryset(debug: bool = False) -> QuerySet[Task]:
     config = get_config()
 
-    return _get_addresses_or_tasks_queryset(config.task_dict, Task, debug)
+    return cast(
+        QuerySet[Task],
+        _get_addresses_or_tasks_queryset(config.task_dict, Task, debug),
+    )
 
 
 def _get_addresses_or_tasks_queryset(
-    addresses_or_tasks: dict[str, AddressProviderConfig | TaskConfig],
+    addresses_or_tasks: Mapping[str, AddressProviderConfig | TaskConfig],
     model: type[Address] | type[Task],
     debug: bool = False,
-) -> QuerySet:
+) -> QuerySet[Address] | QuerySet[Task]:
     for config_obj in addresses_or_tasks.values():
         async_to_sync(compare_and_update_config_info_from_dict_to_db)(
             asdict(config_obj), model
         )
 
     if debug:
-        queryset = model.objects.filter(
+        queryset: QuerySet[Address] | QuerySet[Task] = model.objects.filter(
             updated_time__gt=(timezone.now() - timedelta(weeks=1))
         )
     else:
@@ -109,7 +118,7 @@ def _get_addresses_or_tasks_queryset(
     return queryset.order_by("name")
 
 
-def get_events_page(page_number: int):
+def get_events_page(page_number: int | str) -> Page[Event]:
     paginator = Paginator(Event.objects.order_by("-id").all(), 10)
     events_page = paginator.get_page(page_number)
     return events_page

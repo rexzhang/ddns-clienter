@@ -16,13 +16,13 @@ Including another URLconf
 
 import django_eventstream
 from django.conf import settings
-from django.urls import include, path
+from django.urls import URLPattern, URLResolver, include, path
 from django_vises.deploy.deploy_stage import DeployStage
 
 from ddns_clienter.core.views import views
 from ddns_clienter.core.views.api import api
 
-urlpatterns = [
+urlpatterns: list[URLPattern | URLResolver] = [
     path("api/", api.urls),
     path("sse", include(django_eventstream.urls), {"channels": ["root"]}),
     path("events/page", views.home_events_page, name="events_page"),

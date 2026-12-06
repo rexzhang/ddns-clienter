@@ -11,7 +11,7 @@ logger = getLogger(__name__)
 class Command(BaseCommand):
     help = "Init DDDNS Clienter database and crontab"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: object, **options: object) -> None:
         if EV.DISABLE_CRON:
             logger.info("Init: crontab update skipped!")
         else:

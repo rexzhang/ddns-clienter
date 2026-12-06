@@ -33,7 +33,7 @@ class AddressProcessor:
     def __init__(self, address_provider_configs: list[AddressProviderConfig]):
         self.address_provider_configs = address_provider_configs
 
-    async def __call__(self):
+    async def __call__(self) -> AddressProcessor:
         for address_config in self.address_provider_configs:
             # migrate config and db
             await compare_and_update_config_info_from_dict_to_db(
@@ -75,10 +75,10 @@ class AddressProcessor:
                 await address_db.asave()
 
                 # send message
-                message = "Address: [{}]'s ipv4 changed:{}->{}".format(
-                    address_db.name,
-                    address_db.ipv4_previous_address,
-                    address_db.ipv4_last_address,
+                message = (
+                    f"Address: [{address_db.name}]'s ipv4 "
+                    f"changed:{address_db.ipv4_previous_address}"
+                    f"->{address_db.ipv4_last_address}"
                 )
                 logger.info(message)
                 await event.info(message)
@@ -96,11 +96,11 @@ class AddressProcessor:
                 await address_db.asave()
 
                 # send message
-                message = "Address: [{}]'s ipv6 changed:{}->{}/{}".format(
-                    address_db.name,
-                    address_db.ipv6_previous_address,
-                    address_db.ipv6_last_address,
-                    address_db.ipv6_prefix_length,
+                message = (
+                    f"Address: [{address_db.name}]'s ipv6 "
+                    f"changed:{address_db.ipv6_previous_address}"
+                    f"->{address_db.ipv6_last_address}"
+                    f"/{address_db.ipv6_prefix_length}"
                 )
                 logger.info(message)
                 await event.info(message)
@@ -111,13 +111,13 @@ class AddressProcessor:
 class UpdateTaskProcessor:
     # TODO 并行处理
 
-    _address_info_cache: dict
+    _address_info_cache: dict[str, AddressInfo]
 
     def __init__(self, task_configs: list[TaskConfig]):
-        self._address_info_cache = dict()
+        self._address_info_cache = dict[str, AddressInfo]()
         self.task_configs = task_configs
 
-    async def __call__(self):
+    async def __call__(self) -> None:
         config = get_config()
 
         for task_config in self.task_configs:
@@ -146,9 +146,12 @@ class UpdateTaskProcessor:
                 and (
                     address_info.ipv4_address_str
                     not in task_db.last_ip_addresses.split(",")
-                    or task_db.last_update_success_time
-                    + timedelta(minutes=config.common.force_update_intervals)
-                    < now
+                    or (
+                        task_db.last_update_success_time is not None
+                        and task_db.last_update_success_time
+                        + timedelta(minutes=config.common.force_update_intervals)
+                        < now
+                    )
                 )
             ):
                 need_update = True
@@ -159,9 +162,12 @@ class UpdateTaskProcessor:
                 and (
                     address_info.ipv6_address_str
                     not in task_db.last_ip_addresses.split(",")
-                    or task_db.last_update_success_time
-                    + timedelta(minutes=config.common.force_update_intervals)
-                    < now
+                    or (
+                        task_db.last_update_success_time is not None
+                        and task_db.last_update_success_time
+                        + timedelta(minutes=config.common.force_update_intervals)
+                        < now
+                    )
                 )
             ):
                 need_update = True
@@ -185,14 +191,16 @@ class UpdateTaskProcessor:
                 await event.info(message)
 
                 new_addresses = ""
-                if task_db.ipv4 and address_info.ipv4_address is not None:
-                    new_addresses += address_info.ipv4_address_str
+                ipv4_address_str = address_info.ipv4_address_str
+                if task_db.ipv4 and ipv4_address_str is not None:
+                    new_addresses += ipv4_address_str
 
-                if task_db.ipv6 and address_info.ipv6_address is not None:
+                ipv6_address_str = address_info.ipv6_address_str
+                if task_db.ipv6 and ipv6_address_str is not None:
                     if len(new_addresses) != 0:
                         new_addresses += ","
 
-                    new_addresses += address_info.ipv6_address_str
+                    new_addresses += ipv6_address_str
 
                 task_db.last_update_time = now
                 task_db.last_update_success = True
@@ -231,7 +239,7 @@ class UpdateTaskProcessor:
         return address_info
 
 
-async def check_an_update_v2():
+async def check_an_update_v2() -> None:
     try:
         config = get_config()
     except ConfigException as e:

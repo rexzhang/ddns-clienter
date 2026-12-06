@@ -1,5 +1,8 @@
+from typing import Any
+
 from django.conf import settings
 from django.contrib import messages
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.generic import TemplateView
@@ -7,7 +10,11 @@ from django.views.generic import TemplateView
 from ddns_clienter.core.apps import get_g
 from ddns_clienter.core.runtimes.config import ConfigException, get_config
 from ddns_clienter.core.runtimes.crontab import get_crontab_next_time
-from ddns_clienter.core.runtimes.helpers import get_dns_servers, get_g_data
+from ddns_clienter.core.runtimes.helpers import (
+    get_dns_servers,
+    get_g_data,
+    send_sse_event_reload,
+)
 from ddns_clienter.core.runtimes.persistent_data import (
     get_addresses_values,
     get_events_page,
@@ -15,7 +22,7 @@ from ddns_clienter.core.runtimes.persistent_data import (
 )
 
 
-def convert_none_to_symbol(data: dict) -> dict:
+def convert_none_to_symbol(data: dict[str, Any]) -> dict[str, Any]:
     for key in list(data.keys()):
         if "time" in key:
             continue
@@ -27,7 +34,7 @@ def convert_none_to_symbol(data: dict) -> dict:
 
 
 class DCTemplateView(TemplateView):
-    def get(self, request, *args, **kwargs):
+    def get(self, request: HttpRequest, *args: object, **kwargs: Any) -> HttpResponse:
         context = self.get_context_data(**kwargs)
         if context is None:
             return redirect("trouble_shooting")
@@ -39,7 +46,7 @@ class DCTemplateView(TemplateView):
 class HomeView(DCTemplateView):
     template_name = "home_main.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         try:
             app_config = get_config()
         except ConfigException as e:
@@ -49,14 +56,12 @@ class HomeView(DCTemplateView):
         kwargs = super().get_context_data(**kwargs)
 
         addresses = list()
-        for data in get_addresses_values(settings.DEBUG).values():
-            data = convert_none_to_symbol(data)
-            addresses.append(data)
+        for address_row in get_addresses_values(settings.DEBUG).values():
+            addresses.append(convert_none_to_symbol(dict(address_row)))
 
         tasks = list()
-        for data in get_tasks_queryset(settings.DEBUG).values():
-            data = convert_none_to_symbol(data)
-            tasks.append(data)
+        for task_row in get_tasks_queryset(settings.DEBUG).values():
+            tasks.append(convert_none_to_symbol(dict(task_row)))
 
         events_page = get_events_page(1)
 
@@ -82,7 +87,7 @@ class HomeView(DCTemplateView):
 class TroubleShootingView(DCTemplateView):
     template_name = "trouble_shooting.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         kwargs.update(
             {
                 "status": {
@@ -96,8 +101,7 @@ class TroubleShootingView(DCTemplateView):
         return kwargs
 
 
-async def add_more_event(request):
-    from django.http import HttpResponse
+async def add_more_event(request: HttpRequest) -> HttpResponse:
     from django.utils.timezone import now
 
     from ddns_clienter.core.runtimes.event import event
@@ -107,16 +111,12 @@ async def add_more_event(request):
     return HttpResponse()
 
 
-async def send_reload_event(request):
-    from django.http import HttpResponse
-
-    from ddns_clienter.core.runtimes.helpers import send_sse_event_reload
-
+async def send_reload_event(request: HttpRequest) -> HttpResponse:
     send_sse_event_reload()
     return HttpResponse()
 
 
-def home_events_page(request):
+def home_events_page(request: HttpRequest) -> HttpResponse:
     """
     Fetch paginated events and render them.
     """

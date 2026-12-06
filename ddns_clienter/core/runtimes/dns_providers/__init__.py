@@ -22,7 +22,7 @@ _dns_provider_class_mapper = {
 
 async def update_address_to_dns_provider(
     task_config: config.TaskConfig,
-    address_info: AddressInfo | None,
+    address_info: AddressInfo,
     real_update: bool = True,
 ) -> tuple[bool, str]:
     provider_name = task_config.provider_name.split(".", maxsplit=1)

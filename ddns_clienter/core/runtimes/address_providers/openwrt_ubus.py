@@ -15,7 +15,7 @@ https://openwrt.org/docs/techref/ubus#access_to_ubus_over_http
 """
 
 
-def _parser_parameter(parameter: str):
+def _parser_parameter(parameter: str) -> tuple[str, str, str, str]:
     data = urlparse(parameter)
     if (
         data.scheme is None
@@ -34,8 +34,8 @@ class AddressProviderOpenwrtUbusRpc(AddressProviderAbs):
     name = "openwrt_ubus_rpc"
 
     async def _get_address_from_openwrt(self) -> tuple[str | None, str | None]:
-        login_response = None
-        ubus_response = None
+        login_response: httpx2.Response | None = None
+        ubus_response: httpx2.Response | None = None
 
         try:
             ubus_url = f"http://{self.hostname}/ubus"

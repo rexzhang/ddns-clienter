@@ -1,4 +1,5 @@
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from fabric import Connection, task
 from invoke.context import Context
@@ -9,24 +10,24 @@ _DOCKER_RUN = "docker run --platform=linux/amd64"
 _c = Context()
 
 
-def say_it(message: str):
+def say_it(message: str) -> None:
     print(message)
     _c.run(f"say {message}")
 
 
 @task
-def env_prd(c):
+def env_prd(c: Context) -> None:
     ev.switch_to_prd()
 
 
 @task
-def docker_pull_base_image(c):
+def docker_pull_base_image(c: Context) -> None:
     c.run(f"{_DOCKER_PULL} {ev.DOCKER_BASE_IMAGE_TAG}")
     print("pull docker base image finished.")
 
 
 @task
-def docker_push_image(c):
+def docker_push_image(c: Context) -> None:
     print("push docker image to register...")
 
     c.run(f"docker push {ev.DOCKER_IMAGE_FULL_NAME}")
@@ -34,13 +35,13 @@ def docker_push_image(c):
 
 
 @task
-def docker_pull_image(c):
+def docker_pull_image(c: Context) -> None:
     c.run(f"{_DOCKER_PULL} {ev.DOCKER_IMAGE_FULL_NAME}")
     say_it("pull image finished.")
 
 
 @task
-def docker_send_image(c):
+def docker_send_image(c: Context) -> None:
     print("send docker image to deploy server...")
     c.run(
         f'docker save {ev.DOCKER_IMAGE_FULL_NAME} | zstd -19 -c | ssh {ev.DEPLOY_SSH_USER}@{ev.DEPLOY_SSH_HOST} -p {ev.DEPLOY_SSH_PORT} "zstd -d -c | docker load"'
@@ -48,7 +49,7 @@ def docker_send_image(c):
     say_it("send image finished")
 
 
-def _recreate_container(c, container_name: str, docker_run_cmd: str):
+def _recreate_container(c: Context, container_name: str, docker_run_cmd: str) -> None:
     c.run(f"docker container stop {container_name}", warn=True)
     c.run(f"docker container rm {container_name}", warn=True)
     c.run(f"cd {ev.DEPLOY_WORK_PATH} && {docker_run_cmd}")
@@ -90,17 +91,17 @@ class EnvValue:
     def get_container_name(self, module: str) -> str:
         return f"{self.APP_NAME}-{self.DEPLOY_STAGE}-{module}"
 
-    def switch_to_prd(self):
+    def switch_to_prd(self) -> None:
         pass
 
-    def asdict(self) -> dict:
+    def asdict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 ev = EnvValue()
 
 
-def docker_build(c):
+def docker_build(c: Context) -> None:
     print("build docker image...")
     c.run(f"{_DOCKER_BUILD} -t {ev.DOCKER_IMAGE_FULL_NAME} .")
     c.run("docker image prune -f")
@@ -109,17 +110,17 @@ def docker_build(c):
 
 
 @task
-def build(c):
+def build(c: Context) -> None:
     docker_pull_base_image(c)
     docker_build(c)
 
 
-def run_restart_script(c):
+def run_restart_script(c: Context) -> None:
     c.run(f"cd {ev.DEPLOY_WORK_PATH} && ./UpdateBetaContainer.sh")
 
 
 @task
-def deploy(c):
+def deploy(c: Context) -> None:
     conn = Connection(
         host=ev.DEPLOY_SSH_HOST, port=ev.DEPLOY_SSH_PORT, user=ev.DEPLOY_SSH_USER
     )

@@ -15,7 +15,7 @@ class AddressProviderException(Exception):
 class AddressProviderAbs:
     name: str | None = None
 
-    def __init__(self):
+    def __init__(self) -> None:
         if self.name is None:
             raise NotImplementedError("AddressProviderAbs.name")
 
@@ -75,8 +75,8 @@ class AddressProviderAbs:
         ipv6_prefix_length = address_provider_config.ipv6_prefix_length
 
         return AddressInfo(
-            ipv4_address=ipv4_address,
-            ipv6_address=ipv6_address,
+            ipv4_address=None if ipv4_address is None else str(ipv4_address),
+            ipv6_address=None if ipv6_address is None else str(ipv6_address),
             ipv6_prefix_length=ipv6_prefix_length,
         )
 
@@ -119,5 +119,5 @@ class AddressProviderAbs:
 
         return obj
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"AddressProvider:{self.name}"

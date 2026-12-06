@@ -1,13 +1,15 @@
+from typing import Any
+
 from django.apps import AppConfig
 from django.conf import settings
 
 import ddns_clienter
 from ddns_clienter.ev import EV
 
-_app_g = None
+_app_g: dict[str, dict[str, Any]] | None = None
 
 
-def get_g() -> dict:
+def get_g() -> dict[str, dict[str, Any]]:
     global _app_g
     if _app_g is None:
         _app_g = {
@@ -34,5 +36,5 @@ class DdnsClienterCoreConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "ddns_clienter.core"
 
-    def ready(self):
+    def ready(self) -> None:
         get_g()

@@ -1,4 +1,5 @@
 from logging import getLogger
+from typing import Any
 
 import lexicon.exceptions
 from lexicon.client import Client
@@ -12,7 +13,7 @@ logger = getLogger(__name__)
 class DDNSProviderLexicon(DDNSProviderAbs):
     name = "lexicon"
 
-    def _do_update(self, action: dict) -> tuple[bool, str]:
+    def _do_update(self, action: dict[str, Any]) -> tuple[bool, str]:
         host, domain = self.task_config.domain.split(".", maxsplit=1)
         action.update(
             {
@@ -24,14 +25,14 @@ class DDNSProviderLexicon(DDNSProviderAbs):
         )
 
         extra_config_data = self.task_config.provider_auth.split(",")
-        extra_config = dict()
-        for data in extra_config_data:
-            data = data.split(":")
-            extra_config.update({data[0]: data[1]})
+        extra_config = dict[str, str]()
+        for item in extra_config_data:
+            item_data = item.split(":")
+            extra_config.update({item_data[0]: item_data[1]})
         action.update({self.provider_name: extra_config})
 
         try:
-            result = Client(ConfigResolver().with_dict(action)).execute()
+            result = Client(ConfigResolver().with_dict(action)).execute()  # type: ignore[no-untyped-call]
         except lexicon.exceptions.LexiconError as e:
             raise DDNSProviderException(f"LexiconError: {str(e)}")
         except Exception as e:

@@ -2,8 +2,8 @@ from ddns_clienter.core.constants import AddressInfo
 from ddns_clienter.core.runtimes import config
 
 
-def parser_provider_auth(source: str) -> dict:
-    data = dict()
+def parser_provider_auth(source: str) -> dict[str, str]:
+    data = dict[str, str]()
 
     source_data = source.split(",")
     for item in source_data:
@@ -44,7 +44,7 @@ class DDNSProviderAbs:
         task_config: config.TaskConfig,
         address_info: AddressInfo,
         real_update: bool,
-    ):
+    ) -> None:
         if self.name is None:
             raise NotImplementedError("DDNSProviderAbs.name")
 
@@ -53,7 +53,7 @@ class DDNSProviderAbs:
         self.real_update = real_update
         self.address_info = address_info
 
-    async def __call__(self, *args, **kwargs) -> tuple[bool, str]:
+    async def __call__(self, *args: object, **kwargs: object) -> tuple[bool, str]:
         await self._update_to_provider()
 
         return self.update_success, self.update_message

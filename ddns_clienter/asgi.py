@@ -18,8 +18,8 @@ from ddns_clienter.ev import EV
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "ddns_clienter.settings")
 
 application = get_asgi_application()
-application = ASGIMiddlewareStaticFile(
-    application,
+application = ASGIMiddlewareStaticFile(  # type: ignore[assignment]
+    application,  # type: ignore[arg-type]
     static_url=settings.STATIC_URL,
     static_root_paths=[settings.STATIC_ROOT],
 )
@@ -27,4 +27,4 @@ application = ASGIMiddlewareStaticFile(
 if EV.SENTRY_DSN:
     from sentry_sdk.integrations.asgi import SentryAsgiMiddleware
 
-    application = SentryAsgiMiddleware(application)
+    application = SentryAsgiMiddleware(application)  # type: ignore[assignment]

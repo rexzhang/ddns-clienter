@@ -1,0 +1,5 @@
+# mypy toolchain: django-stubs 与 mypy 版本须配对，经 compatible-mypy extra 约束；仅在类型检查场景按需安装
+-r dev.txt
+
+django-stubs[compatible-mypy]~=6.1.2
+mypy~=2.4.1
