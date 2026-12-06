@@ -3,7 +3,6 @@ https://gist.github.com/rexzhang/74936b88e43b928149af4237d70c3fde
 """
 
 import sentry_sdk
-from sentry_sdk import configure_scope
 from sentry_sdk.integrations import Integration
 from sentry_sdk.types import Event, Hint
 
@@ -49,11 +48,11 @@ def auto_drop_event_for_rate_limit(event: Event, hint: Hint) -> Event | None:
 
     if event_counter[key][1] == EVENT_RATE_LIMIT_TIMES:
         # last time
-        with configure_scope() as scope:
-            scope.set_tag(
-                "rate_limit",
-                f"{EVENT_RATE_LIMIT_TIMES}@{EVENT_RATE_LIMIT_TIME_RANGE}",
-            )
+        scope = sentry_sdk.get_current_scope()
+        scope.set_tag(
+            "rate_limit",
+            f"{EVENT_RATE_LIMIT_TIMES}@{EVENT_RATE_LIMIT_TIME_RANGE}",
+        )
         return event
 
     return event
