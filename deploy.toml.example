@@ -11,15 +11,32 @@ untagged_env = "prd"
 [container.build]
 base_image = "python:3.15-alpine"
 platform = "linux/amd64"
-build_args = { BUILD_ENV = "rex" }
+build_args = { BUILD_ENV = "example" }
 pull_base = "warn"
 inspect_base = true
 prune = "warn"
 
 [env.prd]
 workpath = "/srv/ddns-clienter"
-container_network = "example-network"
-container_ip = "172.20.0.100"
+
+[env.prd.containers.app]
+name = "example-app"
+env_file = "container.env"
+network = "example-network"
+platform = "linux/amd64"
+restart_policy = "unless-stopped"
+ip = "172.20.0.100"
+publish = ""
+
+[[env.prd.containers.app.mounts]]
+source = "/srv/ddns-clienter/ddns-clienter.toml"
+target = "/etc/ddns-clienter.toml"
+read_only = true
+
+[[env.prd.containers.app.mounts]]
+source = "/srv/ddns-clienter/resolv.conf"
+target = "/etc/resolv.conf"
+read_only = true
 
 [env.prd.ssh]
 host = "prd.example.com"

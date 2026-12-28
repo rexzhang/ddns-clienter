@@ -1,30 +1,16 @@
 """DDNS Clienter deployment operations."""
 
-from pathlib import PurePosixPath
-
-from deploy_kit.paths import path_expr, validate_absolute_path
+from deploy_kit.paths import path_expr
 from deploy_kit.ssh import SshConnection, SshSession
 
 from tools.deploy import containers, runtime
-from tools.deploy.config import (
-    APP_CONFIG_FILE_NAME,
-    RESOLV_CONF_FILE_NAME,
-    DeployConfig,
-)
+from tools.deploy.config import DeployConfig
 
 __all__ = ["cmd_build", "cmd_deploy", "cmd_push", "cmd_send"]
 
 
 def _required_remote_files(cfg: DeployConfig) -> tuple[str, ...]:
-    workpath = validate_absolute_path(cfg.env.workpath)
-    filenames = (
-        cfg.env.container_env_file,
-        APP_CONFIG_FILE_NAME,
-        RESOLV_CONF_FILE_NAME,
-    )
-    return tuple(
-        path_expr(str(PurePosixPath(workpath) / filename)) for filename in filenames
-    )
+    return tuple(path_expr(path) for path in containers.required_remote_files(cfg))
 
 
 def _preflight_remote_files(conn: SshSession, cfg: DeployConfig) -> None:

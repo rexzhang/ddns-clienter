@@ -11,7 +11,9 @@ from deploy_kit.config import (
     DEFAULT_CONTAINER_ENV_FILE,
     DEFAULT_CONTAINER_PLATFORM,
     DEFAULT_CONTAINER_RESTART_POLICY,
+    ContainerMount,
     DeliveryMode,
+    EnvContainerConfigAbc,
     EnvContainerDeliveryConfigAbc,
     PullPolicy,
 )
@@ -24,14 +26,10 @@ from tools.deploy import containers, operations, runtime
 from tools.deploy.cli import cli
 from tools.deploy.cli_args import DEFAULT_ENV
 from tools.deploy.config import (
-    APP_CONFIG_CONTAINER_PATH,
-    APP_CONFIG_FILE_NAME,
+    APP_CONTAINER_KEY,
     APP_NAME,
-    BUILD_ENV_VALUE,
     ENV_CHOICES,
     ENVS,
-    RESOLV_CONF_CONTAINER_PATH,
-    RESOLV_CONF_FILE_NAME,
     DeployConfig,
 )
 
@@ -41,23 +39,45 @@ _SSH_HOST = "prd.example.com"
 _SSH_PORT = 22
 _SSH_USER = "user"
 _WORKPATH = "/srv/ddns-clienter"
+_CONTAINER_NAME = "test-container"
 _CONTAINER_NETWORK = "test-network"
 _CONTAINER_IP = "172.20.0.122"
+_CONTAINER_PUBLISH = "127.0.0.1:8000:8000"
+_CONTAINER_MOUNT_SOURCE = "/srv/ddns-clienter/app.toml"
+_CONTAINER_MOUNT_TARGET = "/etc/app.toml"
+_CONTAINER_RO_MOUNT_SOURCE = "/srv/ddns-clienter/resolv.conf"
+_CONTAINER_RO_MOUNT_TARGET = "/etc/resolv.conf"
+_TILDE_MOUNT_SOURCE = "~/app/extra.conf"
+_TILDE_MOUNT_TARGET = "/etc/extra.conf"
 _REMOTE_PLATFORM = "linux/amd64"
+_BUILD_ENV = "test-build-env"
 _EXAMPLE_WORKPATH = "/srv/ddns-clienter"
+_EXAMPLE_CONTAINER_NAME = "example-app"
 _EXAMPLE_CONTAINER_NETWORK = "example-network"
 _EXAMPLE_CONTAINER_IP = "172.20.0.100"
+_EXAMPLE_BUILD_ENV = "example"
+_EXAMPLE_MOUNT_SOURCE = "/srv/ddns-clienter/ddns-clienter.toml"
+_EXAMPLE_MOUNT_TARGET = "/etc/ddns-clienter.toml"
+_EXAMPLE_RESOLV_SOURCE = "/srv/ddns-clienter/resolv.conf"
+_EXAMPLE_RESOLV_TARGET = "/etc/resolv.conf"
 _EXAMPLE_SSH_HOST = "prd.example.com"
 _EXAMPLE_SSH_USER = "user"
 _ENV = ENVS[0].value
 _COMMANDS = ("build", "push", "send", "deploy")
 _ERROR_MESSAGE = "boom"
 _INVALID_IP = "not-an-ip"
-_COLON_WORKPATH = "/srv/ddns-clienter:ro"
+_COLON_PATH = "/srv/ddns-clienter:ro"
 _RELATIVE_WORKPATH = "relative/ddns-clienter"
 _PREFLIGHT_COMMAND = "preflight"
 _DISTRIBUTE_CALL = "distribute"
 _RECREATE_CALL = "recreate"
+_REQUIRED_CONTAINER_FIELDS = (
+    "name",
+    "env_file",
+    "network",
+    "platform",
+    "restart_policy",
+)
 
 _CONFIG = f"""
 [container.registry]
@@ -69,15 +89,31 @@ untagged_env = "prd"
 [container.build]
 base_image = "{DEFAULT_BASE_IMAGE}"
 platform = "{_REMOTE_PLATFORM}"
-build_args = {{ BUILD_ENV = "{BUILD_ENV_VALUE}" }}
+build_args = {{ BUILD_ENV = "{_BUILD_ENV}" }}
 pull_base = "warn"
 inspect_base = true
 prune = "warn"
 
 [env.prd]
 workpath = "{_WORKPATH}"
-container_network = "{_CONTAINER_NETWORK}"
-container_ip = "{_CONTAINER_IP}"
+
+[env.prd.containers.app]
+name = "{_CONTAINER_NAME}"
+env_file = "{DEFAULT_CONTAINER_ENV_FILE}"
+network = "{_CONTAINER_NETWORK}"
+platform = "{DEFAULT_CONTAINER_PLATFORM}"
+restart_policy = "{DEFAULT_CONTAINER_RESTART_POLICY}"
+ip = "{_CONTAINER_IP}"
+publish = ""
+
+[[env.prd.containers.app.mounts]]
+source = "{_CONTAINER_MOUNT_SOURCE}"
+target = "{_CONTAINER_MOUNT_TARGET}"
+
+[[env.prd.containers.app.mounts]]
+source = "{_CONTAINER_RO_MOUNT_SOURCE}"
+target = "{_CONTAINER_RO_MOUNT_TARGET}"
+read_only = true
 
 [env.prd.ssh]
 host = "{_SSH_HOST}"
@@ -100,6 +136,14 @@ def _write_config(tmp_path: Path, content: str) -> Path:
 @pytest.fixture
 def cfg(tmp_path: Path) -> DeployConfig:
     return DeployConfig.from_toml(_write_config(tmp_path, _CONFIG), env=_ENV)
+
+
+def _with_container(cfg: DeployConfig, **changes: object) -> DeployConfig:
+    container = replace(cfg.env.containers[APP_CONTAINER_KEY], **changes)
+    return replace(
+        cfg,
+        env=replace(cfg.env, containers={APP_CONTAINER_KEY: container}),
+    )
 
 
 def test_cli_help_lists_all_commands() -> None:
@@ -139,10 +183,22 @@ def test_load_config_prd(cfg: DeployConfig) -> None:
     assert cfg.env.ssh.port == _SSH_PORT
     assert cfg.env.ssh.user == _SSH_USER
     assert cfg.env.workpath == _WORKPATH
-    assert cfg.env.container_network == _CONTAINER_NETWORK
-    assert cfg.env.container_ip == _CONTAINER_IP
     assert cfg.ssh_target.host == _SSH_HOST
     assert cfg.image_full_name == f"{_REGISTRY_HOST}/{_REGISTRY_NAMESPACE}/{APP_NAME}"
+    assert cfg.container.build.build_args == (("BUILD_ENV", _BUILD_ENV),)
+    container = cfg.env.containers[APP_CONTAINER_KEY]
+    assert isinstance(container, EnvContainerConfigAbc)
+    assert container.name == _CONTAINER_NAME
+    assert container.env_file == DEFAULT_CONTAINER_ENV_FILE
+    assert container.network == _CONTAINER_NETWORK
+    assert container.platform == DEFAULT_CONTAINER_PLATFORM
+    assert container.restart_policy == DEFAULT_CONTAINER_RESTART_POLICY
+    assert container.ip == _CONTAINER_IP
+    assert container.publish == ""
+    assert container.mounts == (
+        ContainerMount(_CONTAINER_MOUNT_SOURCE, _CONTAINER_MOUNT_TARGET),
+        ContainerMount(_CONTAINER_RO_MOUNT_SOURCE, _CONTAINER_RO_MOUNT_TARGET, True),
+    )
     assert cfg.env.container_delivery.mode is DeliveryMode.REGISTRY
     assert cfg.env.container_delivery.remote_pull is True
     assert cfg.env.container_delivery.remote_pull_platform == _REMOTE_PLATFORM
@@ -162,7 +218,7 @@ workpath = "{_WORKPATH}"
     cfg = DeployConfig.from_toml(_write_config(tmp_path, content), env=_ENV)
     build = cfg.container.build
     assert build.base_image == DEFAULT_BASE_IMAGE
-    assert build.build_args == (("BUILD_ENV", BUILD_ENV_VALUE),)
+    assert build.build_args == ()
     assert build.pull_base is PullPolicy.WARN
     assert build.inspect_base is True
     assert build.prune is PullPolicy.WARN
@@ -173,10 +229,21 @@ def test_load_config_example_file() -> None:
     cfg = DeployConfig.from_toml(example, env=_ENV)
     assert cfg.name == APP_NAME
     assert cfg.env.workpath == _EXAMPLE_WORKPATH
-    assert cfg.env.container_network == _EXAMPLE_CONTAINER_NETWORK
-    assert cfg.env.container_ip == _EXAMPLE_CONTAINER_IP
+    assert cfg.container.build.build_args == (("BUILD_ENV", _EXAMPLE_BUILD_ENV),)
     assert cfg.env.ssh.host == _EXAMPLE_SSH_HOST
     assert cfg.env.ssh.user == _EXAMPLE_SSH_USER
+    container = cfg.env.containers[APP_CONTAINER_KEY]
+    assert container.name == _EXAMPLE_CONTAINER_NAME
+    assert container.env_file == DEFAULT_CONTAINER_ENV_FILE
+    assert container.network == _EXAMPLE_CONTAINER_NETWORK
+    assert container.platform == DEFAULT_CONTAINER_PLATFORM
+    assert container.restart_policy == DEFAULT_CONTAINER_RESTART_POLICY
+    assert container.ip == _EXAMPLE_CONTAINER_IP
+    assert container.publish == ""
+    assert container.mounts == (
+        ContainerMount(_EXAMPLE_MOUNT_SOURCE, _EXAMPLE_MOUNT_TARGET, True),
+        ContainerMount(_EXAMPLE_RESOLV_SOURCE, _EXAMPLE_RESOLV_TARGET, True),
+    )
     assert cfg.env.container_delivery.mode is DeliveryMode.REGISTRY
     assert cfg.env.container_delivery.restart_command == ""
 
@@ -282,51 +349,101 @@ def test_send_streams_image_via_ssh(
     }
 
 
-def test_app_container_spec_renders_emo_style_command(cfg: DeployConfig) -> None:
+def test_app_container_spec_uses_kit_container_config(cfg: DeployConfig) -> None:
     spec = containers.app_container_spec(cfg)
     assert spec.image == cfg.image_full_name
-    assert spec.name == APP_NAME
+    assert spec.name == _CONTAINER_NAME
     assert spec.network == _CONTAINER_NETWORK
     assert spec.ip == _CONTAINER_IP
     assert spec.platform == DEFAULT_CONTAINER_PLATFORM
     assert spec.env_file == DEFAULT_CONTAINER_ENV_FILE
     assert spec.env_vars == ()
+    assert spec.publish == ""
     assert spec.restart_policy == DEFAULT_CONTAINER_RESTART_POLICY
-    assert spec.volumes == (
-        f"{_WORKPATH}/{APP_CONFIG_FILE_NAME}:{APP_CONFIG_CONTAINER_PATH}:ro",
-        f"{_WORKPATH}/{RESOLV_CONF_FILE_NAME}:{RESOLV_CONF_CONTAINER_PATH}:ro",
+    assert spec.mounts == (
+        ContainerMount(_CONTAINER_MOUNT_SOURCE, _CONTAINER_MOUNT_TARGET),
+        ContainerMount(_CONTAINER_RO_MOUNT_SOURCE, _CONTAINER_RO_MOUNT_TARGET, True),
     )
     command = render_run_command(spec, workdir=_WORKPATH)
     assert command.startswith(f"cd {_WORKPATH} && docker run")
     assert f"--network {_CONTAINER_NETWORK} --ip {_CONTAINER_IP}" in command
     assert f"--env-file {DEFAULT_CONTAINER_ENV_FILE}" in command
-    assert (
-        f"-v {_WORKPATH}/{APP_CONFIG_FILE_NAME}:{APP_CONFIG_CONTAINER_PATH}:ro"
-        in command
-    )
-    assert (
-        f"-v {_WORKPATH}/{RESOLV_CONF_FILE_NAME}:{RESOLV_CONF_CONTAINER_PATH}:ro"
-        in command
-    )
-    assert f"--name {APP_NAME}" in command
+    assert f"-v {_CONTAINER_MOUNT_SOURCE}:{_CONTAINER_MOUNT_TARGET}" in command
+    assert f"-v {_CONTAINER_RO_MOUNT_SOURCE}:{_CONTAINER_RO_MOUNT_TARGET}:ro" in command
+    assert f"--name {_CONTAINER_NAME}" in command
     assert "--restart unless-stopped" in command
     assert f"--platform={DEFAULT_CONTAINER_PLATFORM}" in command
     assert cfg.image_full_name in command
+    assert " -p " not in command
     assert " -e " not in command
+
+
+def test_app_container_spec_renders_configured_publish_and_rw_mount(
+    cfg: DeployConfig,
+) -> None:
+    publish_cfg = _with_container(cfg, publish=_CONTAINER_PUBLISH)
+    spec = containers.app_container_spec(publish_cfg)
+    command = render_run_command(spec, workdir=_WORKPATH)
+    assert f"-p {_CONTAINER_PUBLISH}" in command
+
+    rw_mount = ContainerMount(_CONTAINER_MOUNT_SOURCE, _CONTAINER_MOUNT_TARGET, False)
+    mount_cfg = _with_container(cfg, mounts=(rw_mount,))
+    mount_command = render_run_command(
+        containers.app_container_spec(mount_cfg), workdir=_WORKPATH
+    )
+    assert (
+        f"-v {_CONTAINER_MOUNT_SOURCE}:{_CONTAINER_MOUNT_TARGET} "
+        in f"{mount_command} "
+    )
+    assert f"{_CONTAINER_MOUNT_TARGET}:ro" not in mount_command
+
+
+def test_app_container_spec_does_not_use_project_name(cfg: DeployConfig) -> None:
+    renamed_project = replace(cfg, name="other-project-name")
+    spec = containers.app_container_spec(renamed_project)
+    assert spec.name == _CONTAINER_NAME
+    assert "--name other-project-name" not in render_run_command(
+        spec, workdir=_WORKPATH
+    )
 
 
 @pytest.mark.parametrize(
     ("change", "error_type", "match"),
     [
         (
-            lambda cfg: replace(cfg, env=replace(cfg.env, container_ip=_INVALID_IP)),
-            ValidationError,
-            "container ip",
+            lambda cfg: replace(cfg, env=replace(cfg.env, containers={})),
+            ConfigError,
+            r"containers\.app: required",
         ),
         (
-            lambda cfg: replace(cfg, env=replace(cfg.env, container_network="")),
+            lambda cfg: _with_container(cfg, name=""),
             ConfigError,
-            r"container_network",
+            r"containers\.app\.name: required",
+        ),
+        (
+            lambda cfg: _with_container(cfg, env_file=""),
+            ConfigError,
+            r"containers\.app\.env_file: required",
+        ),
+        (
+            lambda cfg: _with_container(cfg, network=""),
+            ConfigError,
+            r"containers\.app\.network: required",
+        ),
+        (
+            lambda cfg: _with_container(cfg, platform=""),
+            ConfigError,
+            r"containers\.app\.platform: required",
+        ),
+        (
+            lambda cfg: _with_container(cfg, restart_policy=""),
+            ConfigError,
+            r"containers\.app\.restart_policy: required",
+        ),
+        (
+            lambda cfg: _with_container(cfg, ip=_INVALID_IP),
+            ValidationError,
+            "container ip",
         ),
         (
             lambda cfg: replace(cfg, env=replace(cfg.env, workpath=_RELATIVE_WORKPATH)),
@@ -334,14 +451,28 @@ def test_app_container_spec_renders_emo_style_command(cfg: DeployConfig) -> None
             "absolute path",
         ),
         (
-            lambda cfg: replace(cfg, env=replace(cfg.env, workpath=_COLON_WORKPATH)),
+            lambda cfg: _with_container(
+                cfg,
+                mounts=(ContainerMount("relative/path", _CONTAINER_MOUNT_TARGET),),
+            ),
             ValidationError,
-            "volume path",
+            "container mount source",
         ),
         (
-            lambda cfg: replace(cfg, name=""),
-            ConfigError,
-            r"deploy\.name",
+            lambda cfg: _with_container(
+                cfg,
+                mounts=(ContainerMount(_CONTAINER_MOUNT_SOURCE, "relative/path"),),
+            ),
+            ValidationError,
+            "container mount target",
+        ),
+        (
+            lambda cfg: _with_container(
+                cfg,
+                mounts=(ContainerMount(_COLON_PATH, _CONTAINER_MOUNT_TARGET),),
+            ),
+            ValidationError,
+            "container mount source",
         ),
     ],
 )
@@ -372,6 +503,21 @@ def test_app_container_spec_rejects_invalid_config_before_side_effects(
     with pytest.raises(error_type, match=match):
         operations.cmd_deploy(invalid_cfg)
     assert calls == []
+
+
+def test_required_remote_files_uses_container_config(cfg: DeployConfig) -> None:
+    assert containers.required_remote_files(cfg) == (
+        f"{_WORKPATH}/{DEFAULT_CONTAINER_ENV_FILE}",
+        _CONTAINER_MOUNT_SOURCE,
+        _CONTAINER_RO_MOUNT_SOURCE,
+    )
+
+    tilde_mount = ContainerMount(_TILDE_MOUNT_SOURCE, _TILDE_MOUNT_TARGET, True)
+    tilde_cfg = _with_container(cfg, mounts=(tilde_mount,))
+    assert containers.required_remote_files(tilde_cfg) == (
+        f"{_WORKPATH}/{DEFAULT_CONTAINER_ENV_FILE}",
+        _TILDE_MOUNT_SOURCE,
+    )
 
 
 def test_distribute_registry_pushes_then_pulls(
@@ -551,15 +697,38 @@ def test_cmd_deploy_preflights_then_distributes_and_recreates(
     assert _FakeSshConnection.targets == [cfg.ssh_target]
     conn, command, kwargs = events[0][1]  # type: ignore[misc]
     assert isinstance(conn, _FakeSshConnection)
-    for filename in (
-        DEFAULT_CONTAINER_ENV_FILE,
-        APP_CONFIG_FILE_NAME,
-        RESOLV_CONF_FILE_NAME,
+    for expected_path in (
+        f"{_WORKPATH}/{DEFAULT_CONTAINER_ENV_FILE}",
+        _CONTAINER_MOUNT_SOURCE,
+        _CONTAINER_RO_MOUNT_SOURCE,
     ):
-        assert f"test -f {_WORKPATH}/{filename}" in command
+        assert f"test -f {expected_path}" in command
     assert kwargs == {"quiet": True}
     assert events[1][1][0] == cfg  # type: ignore[index]
     assert events[2][1][1] == cfg  # type: ignore[index]
+
+
+def test_cmd_deploy_preflight_expands_tilde_mount_path(
+    monkeypatch: pytest.MonkeyPatch, cfg: DeployConfig
+) -> None:
+    commands: list[str] = []
+    tilde_mount = ContainerMount(_TILDE_MOUNT_SOURCE, _TILDE_MOUNT_TARGET, True)
+    tilde_cfg = _with_container(cfg, mounts=(tilde_mount,))
+
+    def fake_run_checked(conn: object, command: str, **kwargs: object) -> object:
+        commands.append(command)
+        return object()
+
+    monkeypatch.setattr(operations, "SshConnection", _FakeSshConnection)
+    monkeypatch.setattr(runtime, "run_checked", fake_run_checked)
+    monkeypatch.setattr(runtime, "say_it", lambda message: None)
+    monkeypatch.setattr(containers, "distribute", lambda config, conn: None)
+    monkeypatch.setattr(containers, "recreate_app", lambda conn, config, spec: None)
+
+    operations.cmd_deploy(tilde_cfg)
+
+    assert len(commands) == 1
+    assert 'test -f "$HOME"/app/extra.conf' in commands[0]
 
 
 def test_cmd_deploy_stops_before_distribute_when_preflight_fails(

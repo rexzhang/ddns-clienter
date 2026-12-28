@@ -2,7 +2,7 @@
 
 from pathlib import PurePosixPath
 
-from deploy_kit.config import DeliveryMode, ImageRef
+from deploy_kit.config import DeliveryMode, EnvContainerConfigAbc, ImageRef
 from deploy_kit.docker import (
     ContainerSpec,
     pull_image,
@@ -11,20 +11,14 @@ from deploy_kit.docker import (
     render_run_command,
     stream_image,
 )
-from deploy_kit.errors import ConfigError, ValidationError
+from deploy_kit.errors import ConfigError
 from deploy_kit.paths import validate_absolute_path
 from deploy_kit.pipeline import build_env
 from deploy_kit.ssh import SshConnection, SshSession
 
 from ddns_clienter import __version__
 from tools.deploy import runtime
-from tools.deploy.config import (
-    APP_CONFIG_CONTAINER_PATH,
-    APP_CONFIG_FILE_NAME,
-    RESOLV_CONF_CONTAINER_PATH,
-    RESOLV_CONF_FILE_NAME,
-    DeployConfig,
-)
+from tools.deploy.config import APP_CONTAINER_KEY, DeployConfig
 
 __all__ = [
     "IMAGE_VERSION_ARG",
@@ -34,10 +28,18 @@ __all__ = [
     "distribute",
     "push",
     "recreate_app",
+    "required_remote_files",
     "send",
 ]
 
 IMAGE_VERSION_ARG = "IMAGE_VERSION"
+_REQUIRED_CONTAINER_FIELDS = (
+    "name",
+    "env_file",
+    "network",
+    "platform",
+    "restart_policy",
+)
 
 
 def build_image(cfg: DeployConfig) -> ImageRef:
@@ -51,32 +53,39 @@ def build_image(cfg: DeployConfig) -> ImageRef:
     return image
 
 
+def _app_container(cfg: DeployConfig) -> EnvContainerConfigAbc:
+    container = cfg.env.containers.get(APP_CONTAINER_KEY)
+    if container is None:
+        raise ConfigError(
+            f"env.{cfg.env.name}.containers.{APP_CONTAINER_KEY}: required"
+        )
+    for field_name in _REQUIRED_CONTAINER_FIELDS:
+        if not getattr(container, field_name):
+            raise ConfigError(
+                f"env.{cfg.env.name}.containers.{APP_CONTAINER_KEY}."
+                f"{field_name}: required"
+            )
+    return container
+
+
 def app_container_spec(cfg: DeployConfig) -> ContainerSpec:
     """Build and validate the application container spec."""
-    if not cfg.name:
-        raise ConfigError("deploy.name: required")
-    if not cfg.env.container_network:
-        raise ConfigError(f"env.{cfg.env.name}.container_network: required")
+    container = _app_container(cfg)
     workpath = validate_absolute_path(cfg.env.workpath)
-    if ":" in workpath:
-        raise ValidationError("invalid container volume path")
-    config_source = PurePosixPath(workpath) / APP_CONFIG_FILE_NAME
-    resolv_source = PurePosixPath(workpath) / RESOLV_CONF_FILE_NAME
-    spec = ContainerSpec(
-        image=cfg.image_full_name,
-        name=cfg.name,
-        network=cfg.env.container_network,
-        platform=cfg.env.container_platform,
-        env_file=cfg.env.container_env_file,
-        restart_policy=cfg.env.container_restart_policy,
-        volumes=(
-            f"{config_source}:{APP_CONFIG_CONTAINER_PATH}:ro",
-            f"{resolv_source}:{RESOLV_CONF_CONTAINER_PATH}:ro",
-        ),
-        ip=cfg.env.container_ip,
-    )
+    spec = ContainerSpec.from_config(container, image=cfg.image_full_name)
     render_run_command(spec, workdir=workpath)
     return spec
+
+
+def required_remote_files(cfg: DeployConfig) -> tuple[str, ...]:
+    """Return remote files required before deploying the container."""
+    container = _app_container(cfg)
+    workpath = validate_absolute_path(cfg.env.workpath)
+    env_file = PurePosixPath(container.env_file)
+    if not container.env_file.startswith("/"):
+        env_file = PurePosixPath(workpath) / env_file
+    env_path = validate_absolute_path(str(env_file))
+    return (env_path, *(mount.source for mount in container.mounts))
 
 
 def delivery_mode(cfg: DeployConfig) -> DeliveryMode:

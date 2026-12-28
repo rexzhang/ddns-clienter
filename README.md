@@ -81,6 +81,7 @@ docker run -dit -p 0.0.0.0:8000:8000 --restart=always \
 - chore(deps): httpx -> httpx2
 - fix(openwrt_ubus): move verify to AsyncClient constructor
 - refactor(deploy): migrate deployment tooling to deploy-kit
+- refactor(deploy): configure container runtime settings in deploy.toml
 
 ### 1.2.0
 
