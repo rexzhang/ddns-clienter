@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Self
 
 import pytest
 from click.testing import CliRunner
@@ -255,7 +256,7 @@ def test_send_streams_image_via_ssh(
         def __init__(self, target: object) -> None:
             connected.append(target)
 
-        def __enter__(self) -> FakeSshConnection:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, *exc: object) -> None:
@@ -507,7 +508,7 @@ class _FakeSshConnection:
         self.target = target
         self.targets.append(target)
 
-    def __enter__(self) -> _FakeSshConnection:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:
