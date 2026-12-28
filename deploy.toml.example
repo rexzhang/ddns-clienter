@@ -1,0 +1,33 @@
+# Deployment config template.
+# Copy to deploy.toml (not committed) and fill in real values:
+#   cp deploy.toml.example deploy.toml
+
+[container.registry]
+host = "registry.example.com"
+namespace = "example"
+image = "ddns-clienter"
+untagged_env = "prd"
+
+[container.build]
+base_image = "python:3.15-alpine"
+platform = "linux/amd64"
+build_args = { BUILD_ENV = "rex" }
+pull_base = "warn"
+inspect_base = true
+prune = "warn"
+
+[env.prd]
+workpath = "/srv/ddns-clienter"
+container_network = "example-network"
+container_ip = "172.20.0.100"
+
+[env.prd.ssh]
+host = "prd.example.com"
+port = 22
+user = "user"
+# known_hosts = "ignore"    # disable host key validation (optional)
+
+[env.prd.container_delivery]
+mode = "registry"
+remote_pull = true
+remote_pull_platform = "linux/amd64"

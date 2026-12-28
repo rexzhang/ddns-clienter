@@ -1,0 +1,7 @@
+# Deployment tooling and local config stay out of the application image.
+.git
+.venv*
+tools
+tests
+deploy.toml
+deploy.toml.example

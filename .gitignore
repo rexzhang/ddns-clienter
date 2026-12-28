@@ -1,6 +1,7 @@
 # project
 staticfiles
 /config.toml*
+/deploy.toml
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

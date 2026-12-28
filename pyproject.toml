@@ -16,8 +16,8 @@ version = { attr = "ddns_clienter.__version__" }
 [tool.mypy]
 strict = true
 plugins = ["mypy_django_plugin.main"]
-files = ["ddns_clienter", "manage.py", "runserver.py", "fabfile.py"]
-exclude = ["ddns_clienter/core/tests"]
+files = ["ddns_clienter", "manage.py", "runserver.py", "tools"]
+exclude = ["ddns_clienter/core/tests", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["django_vises.*"]
@@ -28,19 +28,15 @@ module = ["django_eventstream.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["crontab", "fabric"]
+module = ["crontab"]
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-# fabric 的 @task 装饰器无类型标注
-module = "fabfile"
-disallow_untyped_decorators = false
 
 [tool.django-stubs]
 django_settings_module = "ddns_clienter.settings"
 strict_settings_mode = true
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 addopts = "--cov=ddns_clienter --cov-report html"
 asyncio_mode = "auto"
 DJANGO_SETTINGS_MODULE = "ddns_clienter.settings"
