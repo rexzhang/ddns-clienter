@@ -1,4 +1,4 @@
 # deploy toolchain for tools/deploy; referenced by test.txt (CI pytest) and mypy.txt (CI mypy)
 asyncssh~=2.24.2
 dataclass-click~=1.0.4
-deploy-kit @ git+https://github.com/rexzhang/deploy-kit.git@f3a7cf33720f915463551fd42adb9786b5ada427
+deploy-kit @ git+https://github.com/rexzhang/deploy-kit.git@915d7b3d6b8335a3a38a1f810b6fcfd8e755913b

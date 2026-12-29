@@ -3,10 +3,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-import click
 from dataclass_click import option
-
-from tools.deploy.config import ENV_CHOICES
 
 __all__ = ["BuildArgs", "CliArgs", "DeployArgs", "PushArgs", "SendArgs"]
 
@@ -40,7 +37,6 @@ class CliArgs:
     env: Annotated[
         str,
         option(
-            type=click.Choice(ENV_CHOICES),
             default=DEFAULT_ENV,
             show_default=True,
             help="Deploy environment, maps to the [env.<name>] section in deploy.toml.",

@@ -2,6 +2,11 @@
 # Copy to deploy.toml (not committed) and fill in real values:
 #   cp deploy.toml.example deploy.toml
 
+name = "ddns-clienter"
+
+[container]
+roles = ["app"]
+
 [container.registry]
 host = "registry.example.com"
 namespace = "example"
@@ -16,15 +21,17 @@ pull_base = "warn"
 inspect_base = true
 prune = "warn"
 
+[container.delivery]
+mode = "registry"
+remote_pull = true
+remote_pull_platform = "linux/amd64"
+
 [env.prd]
 workpath = "/srv/ddns-clienter"
+container_network = "example-network"
 
 [env.prd.containers.app]
-name = "example-app"
-env_file = "container.env"
-network = "example-network"
-platform = "linux/amd64"
-restart_policy = "unless-stopped"
+command = ["/app/entrypoint.sh"]
 ip = "172.20.0.100"
 publish = ""
 
@@ -43,8 +50,3 @@ host = "prd.example.com"
 port = 22
 user = "user"
 # known_hosts = "ignore"    # disable host key validation (optional)
-
-[env.prd.container_delivery]
-mode = "registry"
-remote_pull = true
-remote_pull_platform = "linux/amd64"
